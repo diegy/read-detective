@@ -1,0 +1,1732 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>阅读侦探：寻找失散书友</title>
+    <link href="https://fonts.googleapis.com/css2?family=VT323&family=Inter:wght@300;400;600;700&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #0A0A0F;
+            --bg-card: #12121A;
+            --bg-card-hover: #1A1A25;
+            --accent-cyan: #00F0FF;
+            --accent-pink: #FF006E;
+            --accent-yellow: #FFE66D;
+            --text-primary: #FFFFFF;
+            --text-secondary: #8B8B9E;
+            --text-muted: #5A5A6E;
+            --border-color: #2A2A3A;
+            --font-title: 'Inter', 'Noto Sans SC', sans-serif;
+            --font-body: 'Inter', 'Noto Sans SC', sans-serif;
+            --font-pixel: 'VT323', monospace;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        body {
+            font-family: var(--font-body);
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+        }
+
+        /* 扫描线效果 */
+        .scanlines {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 9999;
+            background: repeating-linear-gradient(
+                0deg,
+                transparent,
+                transparent 2px,
+                rgba(0, 240, 255, 0.02) 2px,
+                rgba(0, 240, 255, 0.02) 4px
+            );
+            animation: scanline 8s linear infinite;
+        }
+
+        @keyframes scanline {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(4px); }
+        }
+
+        /* 页面切换动画 */
+        .page {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            overflow-y: auto;
+            overflow-x: hidden;
+            -webkit-overflow-scrolling: touch;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.4s ease, transform 0.4s ease;
+            transform: translateX(20px);
+            background: var(--bg-primary);
+        }
+
+        .page.active {
+            opacity: 1;
+            visibility: visible;
+            transform: translateX(0);
+        }
+
+        .page.exit {
+            opacity: 0;
+            transform: translateX(-20px);
+        }
+
+        /* Glitch 效果 */
+        .glitch {
+            position: relative;
+            animation: glitch 3s infinite;
+        }
+
+        .glitch::before,
+        .glitch::after {
+            content: attr(data-text);
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .glitch::before {
+            animation: glitch-1 2s infinite linear alternate-reverse;
+            color: var(--accent-pink);
+            z-index: -1;
+        }
+
+        .glitch::after {
+            animation: glitch-2 3s infinite linear alternate-reverse;
+            color: var(--accent-cyan);
+            z-index: -2;
+        }
+
+        @keyframes glitch {
+            0%, 90%, 100% { transform: translate(0); }
+            92% { transform: translate(-2px, 2px); }
+            94% { transform: translate(2px, -2px); }
+            96% { transform: translate(-1px, 1px); }
+            98% { transform: translate(1px, -1px); }
+        }
+
+        @keyframes glitch-1 {
+            0%, 100% { clip-path: inset(0 0 95% 0); transform: translate(-2px, 0); }
+            20% { clip-path: inset(20% 0 60% 0); transform: translate(2px, 0); }
+            40% { clip-path: inset(40% 0 40% 0); transform: translate(-2px, 0); }
+            60% { clip-path: inset(60% 0 20% 0); transform: translate(2px, 0); }
+            80% { clip-path: inset(80% 0 5% 0); transform: translate(-2px, 0); }
+        }
+
+        @keyframes glitch-2 {
+            0%, 100% { clip-path: inset(95% 0 0 0); transform: translate(2px, 0); }
+            20% { clip-path: inset(60% 0 20% 0); transform: translate(-2px, 0); }
+            40% { clip-path: inset(40% 0 40% 0); transform: translate(2px, 0); }
+            60% { clip-path: inset(20% 0 60% 0); transform: translate(-2px, 0); }
+            80% { clip-path: inset(5% 0 80% 0); transform: translate(2px, 0); }
+        }
+
+        /* 按钮样式 */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px 32px;
+            font-family: var(--font-title);
+            font-size: 16px;
+            font-weight: 600;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent-cyan), #00C8D4);
+            color: var(--bg-primary);
+            box-shadow: 0 0 20px rgba(0, 240, 255, 0.3);
+        }
+
+        .btn-primary:hover {
+            box-shadow: 0 0 30px rgba(0, 240, 255, 0.5);
+            transform: translateY(-2px);
+        }
+
+        .btn-primary:active {
+            transform: translateY(0);
+        }
+
+        .btn-pixel {
+            font-family: var(--font-pixel);
+            font-size: 20px;
+            background: transparent;
+            border: 2px solid var(--accent-cyan);
+            color: var(--accent-cyan);
+            animation: pixel-shake 0.5s infinite;
+        }
+
+        @keyframes pixel-shake {
+            0%, 100% { transform: translate(0, 0); }
+            25% { transform: translate(-1px, 1px); }
+            50% { transform: translate(1px, -1px); }
+            75% { transform: translate(-1px, -1px); }
+        }
+
+        .btn-pixel:hover {
+            background: var(--accent-cyan);
+            color: var(--bg-primary);
+        }
+
+        .btn-pink {
+            background: linear-gradient(135deg, var(--accent-pink), #D4005C);
+            color: white;
+            box-shadow: 0 0 20px rgba(255, 0, 110, 0.3);
+        }
+
+        .btn-pink:hover {
+            box-shadow: 0 0 30px rgba(255, 0, 110, 0.5);
+        }
+
+        /* 卡片样式 */
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 24px;
+            transition: all 0.3s ease;
+        }
+
+        .card:hover {
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 20px rgba(0, 240, 255, 0.1);
+        }
+
+        /* 标签样式 */
+        .tag {
+            display: inline-flex;
+            align-items: center;
+            padding: 8px 16px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            user-select: none;
+        }
+
+        .tag:hover {
+            border-color: var(--accent-cyan);
+        }
+
+        .tag.selected {
+            background: rgba(0, 240, 255, 0.1);
+            border-color: var(--accent-cyan);
+            color: var(--accent-cyan);
+            box-shadow: 0 0 10px rgba(0, 240, 255, 0.2);
+        }
+
+        .tag-category {
+            font-family: var(--font-pixel);
+            color: var(--accent-yellow);
+            font-size: 12px;
+            margin-right: 8px;
+        }
+
+        /* 像素字体文字 */
+        .pixel-text {
+            font-family: var(--font-pixel);
+            font-size: 18px;
+            color: var(--accent-cyan);
+            text-shadow: 0 0 10px rgba(0, 240, 255, 0.5);
+        }
+
+        /* 打字机效果 */
+        .typewriter {
+            font-family: var(--font-pixel);
+            font-size: 20px;
+            color: var(--accent-cyan);
+            overflow: hidden;
+            white-space: pre-wrap;
+            border-right: 2px solid var(--accent-cyan);
+            animation: blink-caret 0.75s step-end infinite;
+        }
+
+        @keyframes blink-caret {
+            from, to { border-color: transparent; }
+            50% { border-color: var(--accent-cyan); }
+        }
+
+        /* 容器 */
+        .container {
+            max-width: 480px;
+            margin: 0 auto;
+            padding: 20px;
+            min-height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* ========== 首页样式 ========== */
+        .index-page {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 40px 20px;
+        }
+
+        .logo {
+            width: 120px;
+            height: 120px;
+            margin-bottom: 30px;
+            position: relative;
+        }
+
+        .logo-icon {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-pink));
+            border-radius: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 60px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .logo-icon::before {
+            content: '📚';
+            filter: grayscale(100%) brightness(2);
+        }
+
+        .logo-glow {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 150%;
+            height: 150%;
+            background: radial-gradient(circle, rgba(0, 240, 255, 0.3) 0%, transparent 70%);
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 0.5; }
+            50% { transform: translate(-50%, -50%) scale(1.2); opacity: 0.8; }
+        }
+
+        .index-title {
+            font-family: var(--font-title);
+            font-size: 32px;
+            font-weight: 700;
+            margin-bottom: 12px;
+            text-shadow: 2px 0 var(--accent-pink), -2px 0 var(--accent-cyan);
+        }
+
+        .index-subtitle {
+            font-size: 16px;
+            color: var(--text-secondary);
+            margin-bottom: 40px;
+        }
+
+        .index-features {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            width: 100%;
+            max-width: 320px;
+            margin-bottom: 40px;
+        }
+
+        .feature-item {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 16px;
+            background: var(--bg-card);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+        }
+
+        .feature-icon {
+            width: 48px;
+            height: 48px;
+            background: rgba(0, 240, 255, 0.1);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+        }
+
+        .feature-text {
+            text-align: left;
+        }
+
+        .feature-title {
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .feature-desc {
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        /* ========== 标签选择页 ========== */
+        .onboarding-page .container {
+            padding-top: 40px;
+        }
+
+        .page-header {
+            text-align: center;
+            margin-bottom: 32px;
+        }
+
+        .page-title {
+            font-family: var(--font-title);
+            font-size: 24px;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+
+        .page-desc {
+            font-size: 14px;
+            color: var(--text-secondary);
+        }
+
+        .progress-bar {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 32px;
+            justify-content: center;
+        }
+
+        .progress-dot {
+            width: 32px;
+            height: 4px;
+            background: var(--border-color);
+            border-radius: 2px;
+            transition: all 0.3s ease;
+        }
+
+        .progress-dot.active {
+            background: var(--accent-cyan);
+            box-shadow: 0 0 10px var(--accent-cyan);
+        }
+
+        .tag-section {
+            margin-bottom: 24px;
+        }
+
+        .tag-category-title {
+            font-family: var(--font-pixel);
+            font-size: 14px;
+            color: var(--accent-yellow);
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .tag-category-title::before {
+            content: '>';
+            color: var(--accent-cyan);
+        }
+
+        .tag-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .selection-counter {
+            position: fixed;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--bg-card);
+            border: 1px solid var(--accent-cyan);
+            border-radius: 20px;
+            padding: 12px 24px;
+            font-family: var(--font-pixel);
+            font-size: 16px;
+            color: var(--accent-cyan);
+            z-index: 100;
+            box-shadow: 0 0 20px rgba(0, 240, 255, 0.2);
+        }
+
+        .avatar-preview {
+            margin-top: 32px;
+            padding: 24px;
+            background: var(--bg-card);
+            border-radius: 16px;
+            text-align: center;
+        }
+
+        .avatar-container {
+            width: 120px;
+            height: 120px;
+            margin: 0 auto 16px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-pink));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 60px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .avatar-abstract {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .btn-container {
+            margin-top: auto;
+            padding-top: 24px;
+            padding-bottom: 20px;
+        }
+
+        .btn-full {
+            width: 100%;
+        }
+
+        /* ========== 迷雾倒计时页 ========== */
+        .fog-page {
+            background: linear-gradient(180deg, var(--bg-primary) 0%, #0D0D15 100%);
+        }
+
+        .timer-container {
+            text-align: center;
+            padding: 40px 0;
+        }
+
+        .timer-label {
+            font-family: var(--font-pixel);
+            font-size: 16px;
+            color: var(--accent-cyan);
+            margin-bottom: 16px;
+            text-shadow: 0 0 10px rgba(0, 240, 255, 0.5);
+        }
+
+        .timer-display {
+            font-family: var(--font-pixel);
+            font-size: 64px;
+            color: var(--accent-cyan);
+            text-shadow: 0 0 20px rgba(0, 240, 255, 0.8);
+            letter-spacing: 4px;
+        }
+
+        .timer-display.warning {
+            color: var(--accent-pink);
+            text-shadow: 0 0 20px rgba(255, 0, 110, 0.8);
+            animation: pulse-warning 1s ease-in-out infinite;
+        }
+
+        @keyframes pulse-warning {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .bookshelf-wall {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            padding: 20px 0;
+        }
+
+        .book-item {
+            aspect-ratio: 3/4;
+            background: var(--bg-card);
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 12px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .book-item:hover {
+            border-color: var(--accent-cyan);
+            transform: translateY(-4px);
+        }
+
+        .book-spine {
+            width: 100%;
+            height: 60%;
+            background: linear-gradient(180deg, var(--accent-cyan) 0%, #00C8D4 100%);
+            border-radius: 4px;
+            margin-bottom: 8px;
+            position: relative;
+        }
+
+        .book-spine::after {
+            content: '';
+            position: absolute;
+            top: 20%;
+            left: 10%;
+            right: 10%;
+            height: 2px;
+            background: rgba(255,255,255,0.3);
+            box-shadow: 0 20px 0 rgba(255,255,255,0.3);
+        }
+
+        .book-title {
+            font-size: 11px;
+            color: var(--text-secondary);
+            text-align: center;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+        }
+
+        .fog-overlay {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 200px;
+            background: linear-gradient(to top, var(--bg-primary), transparent);
+            pointer-events: none;
+        }
+
+        /* ========== 侦探线索页 ========== */
+        .detective-page {
+            background: var(--bg-primary);
+        }
+
+        .agent-dialog {
+            background: var(--bg-card);
+            border: 1px solid var(--accent-cyan);
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 24px;
+            position: relative;
+        }
+
+        .agent-dialog::before {
+            content: 'AGENT';
+            position: absolute;
+            top: -10px;
+            left: 20px;
+            background: var(--bg-primary);
+            padding: 0 8px;
+            font-family: var(--font-pixel);
+            font-size: 12px;
+            color: var(--accent-cyan);
+        }
+
+        .clue-container {
+            margin-bottom: 32px;
+        }
+
+        .clue-item {
+            background: var(--bg-card);
+            border-left: 3px solid var(--accent-cyan);
+            padding: 16px;
+            margin-bottom: 12px;
+            border-radius: 0 12px 12px 0;
+            opacity: 0;
+            transform: translateX(-20px);
+            animation: clue-reveal 0.5s ease forwards;
+        }
+
+        .clue-item:nth-child(1) { animation-delay: 0.5s; }
+        .clue-item:nth-child(2) { animation-delay: 1.5s; }
+        .clue-item:nth-child(3) { animation-delay: 2.5s; }
+
+        @keyframes clue-reveal {
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .clue-number {
+            font-family: var(--font-pixel);
+            font-size: 12px;
+            color: var(--accent-yellow);
+            margin-bottom: 8px;
+        }
+
+        .clue-text {
+            font-size: 14px;
+            color: var(--text-primary);
+            line-height: 1.6;
+        }
+
+        .seat-map {
+            background: var(--bg-card);
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 24px;
+        }
+
+        .seat-map-title {
+            font-family: var(--font-pixel);
+            font-size: 14px;
+            color: var(--accent-yellow);
+            margin-bottom: 16px;
+        }
+
+        .seat-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+        }
+
+        .seat {
+            aspect-ratio: 1;
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .seat:hover {
+            border-color: var(--accent-cyan);
+            color: var(--accent-cyan);
+        }
+
+        .seat.occupied {
+            background: rgba(0, 240, 255, 0.1);
+            border-color: var(--accent-cyan);
+            color: var(--accent-cyan);
+        }
+
+        .seat.target {
+            background: rgba(255, 0, 110, 0.2);
+            border-color: var(--accent-pink);
+            color: var(--accent-pink);
+            animation: target-pulse 1.5s ease-in-out infinite;
+        }
+
+        @keyframes target-pulse {
+            0%, 100% { box-shadow: 0 0 5px rgba(255, 0, 110, 0.3); }
+            50% { box-shadow: 0 0 15px rgba(255, 0, 110, 0.6); }
+        }
+
+        .guess-input-container {
+            background: var(--bg-card);
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 24px;
+        }
+
+        .guess-input-title {
+            font-family: var(--font-pixel);
+            font-size: 14px;
+            color: var(--accent-yellow);
+            margin-bottom: 12px;
+        }
+
+        .guess-input {
+            width: 100%;
+            padding: 16px;
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            color: var(--text-primary);
+            font-size: 16px;
+            font-family: var(--font-body);
+            outline: none;
+            transition: all 0.3s ease;
+        }
+
+        .guess-input:focus {
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 10px rgba(0, 240, 255, 0.2);
+        }
+
+        .guess-input::placeholder {
+            color: var(--text-muted);
+        }
+
+        /* ========== 指认页 ========== */
+        .accuse-page {
+            background: var(--bg-primary);
+        }
+
+        .accuse-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .suspect-card {
+            background: var(--bg-card);
+            border: 2px solid var(--border-color);
+            border-radius: 16px;
+            padding: 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .suspect-card:hover {
+            border-color: var(--accent-cyan);
+            transform: translateY(-4px);
+        }
+
+        .suspect-card.selected {
+            border-color: var(--accent-pink);
+            background: rgba(255, 0, 110, 0.1);
+            box-shadow: 0 0 20px rgba(255, 0, 110, 0.3);
+        }
+
+        .suspect-avatar {
+            width: 80px;
+            height: 80px;
+            margin: 0 auto 12px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-pink));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 40px;
+        }
+
+        .suspect-number {
+            font-family: var(--font-pixel);
+            font-size: 14px;
+            color: var(--accent-cyan);
+            margin-bottom: 4px;
+        }
+
+        .suspect-hint {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        /* ========== 结果页 ========== */
+        .result-page {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 40px 20px;
+        }
+
+        .result-page.success {
+            background: linear-gradient(180deg, var(--bg-primary) 0%, rgba(0, 240, 255, 0.05) 100%);
+        }
+
+        .result-page.fail {
+            background: linear-gradient(180deg, var(--bg-primary) 0%, rgba(255, 0, 110, 0.05) 100%);
+        }
+
+        .result-icon {
+            width: 120px;
+            height: 120px;
+            margin-bottom: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 60px;
+        }
+
+        .result-page.success .result-icon {
+            background: rgba(0, 240, 255, 0.1);
+            border: 2px solid var(--accent-cyan);
+            box-shadow: 0 0 40px rgba(0, 240, 255, 0.3);
+        }
+
+        .result-page.fail .result-icon {
+            background: rgba(255, 0, 110, 0.1);
+            border: 2px solid var(--accent-pink);
+            box-shadow: 0 0 40px rgba(255, 0, 110, 0.3);
+        }
+
+        .result-title {
+            font-family: var(--font-title);
+            font-size: 28px;
+            font-weight: 700;
+            margin-bottom: 16px;
+        }
+
+        .result-page.success .result-title {
+            color: var(--accent-cyan);
+            text-shadow: 0 0 20px rgba(0, 240, 255, 0.5);
+        }
+
+        .result-page.fail .result-title {
+            color: var(--accent-pink);
+            text-shadow: 0 0 20px rgba(255, 0, 110, 0.5);
+        }
+
+        .result-desc {
+            font-size: 16px;
+            color: var(--text-secondary);
+            margin-bottom: 40px;
+            max-width: 320px;
+        }
+
+        .match-card {
+            background: var(--bg-card);
+            border-radius: 20px;
+            padding: 32px;
+            max-width: 320px;
+            width: 100%;
+            margin-bottom: 32px;
+        }
+
+        .match-avatar {
+            width: 100px;
+            height: 100px;
+            margin: 0 auto 20px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-pink));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 50px;
+        }
+
+        .match-name {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .match-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            justify-content: center;
+            margin-bottom: 16px;
+        }
+
+        .match-tag {
+            padding: 4px 12px;
+            background: rgba(0, 240, 255, 0.1);
+            border: 1px solid var(--accent-cyan);
+            border-radius: 12px;
+            font-size: 12px;
+            color: var(--accent-cyan);
+        }
+
+        .match-quote {
+            font-size: 14px;
+            color: var(--text-secondary);
+            font-style: italic;
+            padding-top: 16px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        /* ========== 海报页 ========== */
+        .poster-page {
+            background: var(--bg-primary);
+        }
+
+        .poster-canvas-container {
+            display: flex;
+            justify-content: center;
+            padding: 20px 0;
+        }
+
+        #posterCanvas {
+            border-radius: 16px;
+            box-shadow: 0 0 40px rgba(255, 0, 110, 0.2);
+        }
+
+        .poster-actions {
+            display: flex;
+            gap: 12px;
+            margin-top: 24px;
+        }
+
+        .poster-actions .btn {
+            flex: 1;
+        }
+
+        /* 响应式 */
+        @media (max-width: 400px) {
+            .index-title {
+                font-size: 28px;
+            }
+            
+            .timer-display {
+                font-size: 48px;
+            }
+            
+            .accuse-grid {
+                gap: 12px;
+            }
+            
+            .suspect-card {
+                padding: 16px;
+            }
+            
+            .suspect-avatar {
+                width: 60px;
+                height: 60px;
+                font-size: 30px;
+            }
+        }
+
+        /* 滚动条样式 */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--bg-primary);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--accent-cyan);
+        }
+    </style>
+</head>
+<body>
+    <!-- 扫描线效果 -->
+    <div class="scanlines"></div>
+
+    <!-- ========== 首页 ========== -->
+    <div class="page index-page active" id="page-index">
+        <div class="logo">
+            <div class="logo-glow"></div>
+            <div class="logo-icon"></div>
+        </div>
+        <h1 class="index-title glitch" data-text="阅读侦探">阅读侦探</h1>
+        <p class="index-subtitle">寻找失散书友 · 线下读书会社交匹配游戏</p>
+        
+        <div class="index-features">
+            <div class="feature-item">
+                <div class="feature-icon">🏷️</div>
+                <div class="feature-text">
+                    <div class="feature-title">选择标签</div>
+                    <div class="feature-desc">从6个维度选择3个标签定义你的阅读DNA</div>
+                </div>
+            </div>
+            <div class="feature-item">
+                <div class="feature-icon">🔍</div>
+                <div class="feature-text">
+                    <div class="feature-title">收集线索</div>
+                    <div class="feature-desc">通过线索推理，找出与你灵魂共鸣的书友</div>
+                </div>
+            </div>
+            <div class="feature-item">
+                <div class="feature-icon">🎯</div>
+                <div class="feature-text">
+                    <div class="feature-title">双向匹配</div>
+                    <div class="feature-desc">只有彼此选中，才能解锁神秘书友身份</div>
+                </div>
+            </div>
+        </div>
+
+        <button class="btn btn-primary btn-full" onclick="router.navigate('onboarding')">
+            开始游戏
+        </button>
+    </div>
+
+    <!-- ========== 标签选择页 ========== -->
+    <div class="page onboarding-page" id="page-onboarding">
+        <div class="container">
+            <div class="page-header">
+                <h2 class="page-title">定义你的阅读DNA</h2>
+                <p class="page-desc">选择3个标签，生成你的专属阅读身份</p>
+            </div>
+
+            <div class="progress-bar">
+                <div class="progress-dot active"></div>
+                <div class="progress-dot"></div>
+                <div class="progress-dot"></div>
+            </div>
+
+            <!-- 世界观维度 -->
+            <div class="tag-section">
+                <div class="tag-category-title">世界观 WORLDVIEW</div>
+                <div class="tag-grid" data-category="worldview">
+                    <span class="tag" data-value="理想主义者">理想主义者</span>
+                    <span class="tag" data-value="现实主义者">现实主义者</span>
+                    <span class="tag" data-value="存在主义者">存在主义者</span>
+                    <span class="tag" data-value="人文主义者">人文主义者</span>
+                </div>
+            </div>
+
+            <!-- 情感维度 -->
+            <div class="tag-section">
+                <div class="tag-category-title">情感 EMOTION</div>
+                <div class="tag-grid" data-category="emotion">
+                    <span class="tag" data-value="感性细腻">感性细腻</span>
+                    <span class="tag" data-value="理性克制">理性克制</span>
+                    <span class="tag" data-value="温暖治愈">温暖治愈</span>
+                    <span class="tag" data-value="冷峻深邃">冷峻深邃</span>
+                </div>
+            </div>
+
+            <!-- 价值观维度 -->
+            <div class="tag-section">
+                <div class="tag-category-title">价值观 VALUES</div>
+                <div class="tag-grid" data-category="values">
+                    <span class="tag" data-value="自由至上">自由至上</span>
+                    <span class="tag" data-value="责任担当">责任担当</span>
+                    <span class="tag" data-value="探索未知">探索未知</span>
+                    <span class="tag" data-value="守护传统">守护传统</span>
+                </div>
+            </div>
+
+            <!-- 阅读偏好 -->
+            <div class="tag-section">
+                <div class="tag-category-title">阅读偏好 PREFERENCE</div>
+                <div class="tag-grid" data-category="preference">
+                    <span class="tag" data-value="小说故事">小说故事</span>
+                    <span class="tag" data-value="哲学思辨">哲学思辨</span>
+                    <span class="tag" data-value="历史传记">历史传记</span>
+                    <span class="tag" data-value="科幻奇幻">科幻奇幻</span>
+                </div>
+            </div>
+
+            <!-- 社交风格 -->
+            <div class="tag-section">
+                <div class="tag-category-title">社交风格 SOCIAL</div>
+                <div class="tag-grid" data-category="social">
+                    <span class="tag" data-value="深度交流">深度交流</span>
+                    <span class="tag" data-value="轻松闲聊">轻松闲聊</span>
+                    <span class="tag" data-value="倾听者">倾听者</span>
+                    <span class="tag" data-value="表达者">表达者</span>
+                </div>
+            </div>
+
+            <!-- 生活节奏 -->
+            <div class="tag-section">
+                <div class="tag-category-title">生活节奏 PACE</div>
+                <div class="tag-grid" data-category="pace">
+                    <span class="tag" data-value="慢读细品">慢读细品</span>
+                    <span class="tag" data-value="快速浏览">快速浏览</span>
+                    <span class="tag" data-value="碎片阅读">碎片阅读</span>
+                    <span class="tag" data-value="沉浸体验">沉浸体验</span>
+                </div>
+            </div>
+
+            <!-- 头像预览 -->
+            <div class="avatar-preview">
+                <div class="avatar-container" id="avatarPreview">
+                    <div class="avatar-abstract">📚</div>
+                </div>
+                <p class="pixel-text" id="avatarLabel">等待选择标签...</p>
+            </div>
+
+            <div class="btn-container">
+                <button class="btn btn-pixel btn-full" id="btnContinue" onclick="router.navigate('game-fog')" disabled>
+                    继续 [0/3]
+                </button>
+            </div>
+        </div>
+
+        <div class="selection-counter" id="selectionCounter" style="display: none;">
+            已选择: <span id="counterValue">0</span>/3
+        </div>
+    </div>
+
+    <!-- ========== 迷雾倒计时页 ========== -->
+    <div class="page fog-page" id="page-game-fog">
+        <div class="container">
+            <div class="page-header">
+                <h2 class="page-title glitch" data-text="迷雾阶段">迷雾阶段</h2>
+                <p class="page-desc">在倒计时结束前，观察书架寻找线索</p>
+            </div>
+
+            <div class="timer-container">
+                <div class="timer-label">TIME REMAINING</div>
+                <div class="timer-display" id="timerDisplay">15:00</div>
+            </div>
+
+            <div class="card" style="margin-bottom: 20px;">
+                <p class="pixel-text" style="margin-bottom: 12px;">AGENT 提示</p>
+                <p style="font-size: 14px; color: var(--text-secondary);">
+                    观察书架上的书籍，记住那些与你标签相关的书名。它们可能是找到你书友的关键线索...
+                </p>
+            </div>
+
+            <div class="bookshelf-wall" id="bookshelfWall">
+                <!-- 书籍将由JS生成 -->
+            </div>
+
+            <div class="fog-overlay"></div>
+
+            <div class="btn-container">
+                <button class="btn btn-primary btn-full" onclick="router.navigate('game-detective')">
+                    进入侦探模式
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== 侦探线索页 ========== -->
+    <div class="page detective-page" id="page-game-detective">
+        <div class="container">
+            <div class="page-header">
+                <h2 class="page-title glitch" data-text="侦探阶段">侦探阶段</h2>
+                <p class="page-desc">接收线索，推理你的书友身份</p>
+            </div>
+
+            <div class="progress-bar">
+                <div class="progress-dot active"></div>
+                <div class="progress-dot active"></div>
+                <div class="progress-dot"></div>
+            </div>
+
+            <div class="agent-dialog">
+                <p class="typewriter" id="agentMessage">正在分析数据...连接信号中...</p>
+            </div>
+
+            <div class="clue-container" id="clueContainer">
+                <div class="clue-item">
+                    <div class="clue-number">CLUE #01</div>
+                    <div class="clue-text">你的书友喜欢<span style="color: var(--accent-cyan);">科幻奇幻</span>类作品，TA的书架上有一本《三体》。</div>
+                </div>
+                <div class="clue-item">
+                    <div class="clue-number">CLUE #02</div>
+                    <div class="clue-text">TA坐在场地的<span style="color: var(--accent-cyan);">右侧区域</span>，穿着深色衣服。</div>
+                </div>
+                <div class="clue-item">
+                    <div class="clue-number">CLUE #03</div>
+                    <div class="clue-text">TA的标签包含：<span style="color: var(--accent-yellow);">理想主义者</span>、<span style="color: var(--accent-yellow);">探索未知</span></div>
+                </div>
+            </div>
+
+            <div class="seat-map">
+                <div class="seat-map-title">SEAT MAP // 座位图</div>
+                <div class="seat-grid" id="seatGrid">
+                    <!-- 座位将由JS生成 -->
+                </div>
+            </div>
+
+            <div class="guess-input-container">
+                <div class="guess-input-title">VERIFY IDENTITY // 验证猜想</div>
+                <input type="text" class="guess-input" id="guessInput" placeholder="输入你猜测的书友编号 (如: 07)">
+            </div>
+
+            <div class="btn-container">
+                <button class="btn btn-pixel btn-full" onclick="router.navigate('game-accuse')">
+                    前往指认
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== 指认页 ========== -->
+    <div class="page accuse-page" id="page-game-accuse">
+        <div class="container">
+            <div class="page-header">
+                <h2 class="page-title glitch" data-text="指认阶段">指认阶段</h2>
+                <p class="page-desc">选择你认为最匹配的书友</p>
+            </div>
+
+            <div class="progress-bar">
+                <div class="progress-dot active"></div>
+                <div class="progress-dot active"></div>
+                <div class="progress-dot active"></div>
+            </div>
+
+            <div class="accuse-grid" id="accuseGrid">
+                <!-- 嫌疑人卡片将由JS生成 -->
+            </div>
+
+            <div class="btn-container">
+                <button class="btn btn-primary btn-full" id="btnConfirmAccuse" onclick="handleAccuse()" disabled>
+                    确认指认
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== 结果页 ========== -->
+    <div class="page result-page" id="page-result">
+        <div class="result-icon" id="resultIcon">🎉</div>
+        <h2 class="result-title" id="resultTitle">匹配成功！</h2>
+        <p class="result-desc" id="resultDesc">你们彼此选中，灵魂共鸣 confirmed！</p>
+
+        <div class="match-card" id="matchCard">
+            <div class="match-avatar" id="matchAvatar">👤</div>
+            <div class="match-name" id="matchName">神秘书友 #07</div>
+            <div class="match-tags" id="matchTags">
+                <span class="match-tag">理想主义者</span>
+                <span class="match-tag">探索未知</span>
+                <span class="match-tag">科幻迷</span>
+            </div>
+            <div class="match-quote" id="matchQuote">
+                "在浩瀚书海中，找到同频的灵魂是一种幸运。"
+            </div>
+        </div>
+
+        <div style="display: flex; gap: 12px; width: 100%; max-width: 320px;">
+            <button class="btn btn-primary btn-full" onclick="router.navigate('index')">
+                再玩一次
+            </button>
+            <button class="btn btn-pixel" onclick="router.navigate('poster')" style="flex: 1;">
+                生成海报
+            </button>
+        </div>
+    </div>
+
+    <!-- ========== 海报页 ========== -->
+    <div class="page poster-page" id="page-poster">
+        <div class="container">
+            <div class="page-header">
+                <h2 class="page-title">寻友启事</h2>
+                <p class="page-desc">生成你的专属寻友海报</p>
+            </div>
+
+            <div class="poster-canvas-container">
+                <canvas id="posterCanvas" width="320" height="480"></canvas>
+            </div>
+
+            <div class="poster-actions">
+                <button class="btn btn-primary" onclick="generatePoster()">
+                    重新生成
+                </button>
+                <button class="btn btn-pixel" onclick="downloadPoster()">
+                    下载海报
+                </button>
+            </div>
+
+            <div class="btn-container">
+                <button class="btn btn-pink btn-full" onclick="router.navigate('index')">
+                    返回首页
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ========== 路由系统 ==========
+        const router = {
+            currentPage: 'index',
+            
+            navigate(pageId) {
+                // 隐藏当前页面
+                const currentEl = document.querySelector('.page.active');
+                if (currentEl) {
+                    currentEl.classList.remove('active');
+                    currentEl.classList.add('exit');
+                    setTimeout(() => {
+                        currentEl.classList.remove('exit');
+                    }, 400);
+                }
+
+                // 显示新页面
+                const newEl = document.getElementById(`page-${pageId}`);
+                if (newEl) {
+                    setTimeout(() => {
+                        newEl.classList.add('active');
+                        this.currentPage = pageId;
+                        this.onPageEnter(pageId);
+                    }, 100);
+                }
+
+                // 更新URL hash
+                window.location.hash = pageId;
+            },
+
+            onPageEnter(pageId) {
+                switch(pageId) {
+                    case 'game-fog':
+                        startTimer();
+                        generateBookshelf();
+                        break;
+                    case 'game-detective':
+                        startTypewriter();
+                        generateSeatMap();
+                        break;
+                    case 'game-accuse':
+                        generateSuspects();
+                        break;
+                    case 'result':
+                        showResult();
+                        break;
+                    case 'poster':
+                        generatePoster();
+                        break;
+                }
+            }
+        };
+
+        // ========== 标签选择逻辑 ==========
+        const selectedTags = [];
+        const avatarEmojis = ['📚', '🔮', '🌟', '🎭', '🌙', '⚡', '🔥', '💎', '🎨', '🎪'];
+
+        document.querySelectorAll('.tag').forEach(tag => {
+            tag.addEventListener('click', function() {
+                const value = this.dataset.value;
+                
+                if (this.classList.contains('selected')) {
+                    // 取消选择
+                    this.classList.remove('selected');
+                    const index = selectedTags.findIndex(t => t.value === value);
+                    if (index > -1) selectedTags.splice(index, 1);
+                } else {
+                    // 选择
+                    if (selectedTags.length < 3) {
+                        this.classList.add('selected');
+                        selectedTags.push({
+                            value: value,
+                            category: this.closest('.tag-grid').dataset.category
+                        });
+                    }
+                }
+
+                updateSelectionUI();
+            });
+        });
+
+        function updateSelectionUI() {
+            const counter = document.getElementById('selectionCounter');
+            const counterValue = document.getElementById('counterValue');
+            const btnContinue = document.getElementById('btnContinue');
+            const avatarPreview = document.getElementById('avatarPreview');
+            const avatarLabel = document.getElementById('avatarLabel');
+
+            counterValue.textContent = selectedTags.length;
+            
+            if (selectedTags.length > 0) {
+                counter.style.display = 'block';
+            }
+
+            if (selectedTags.length === 3) {
+                btnContinue.disabled = false;
+                btnContinue.textContent = '继续 [3/3]';
+                
+                // 生成抽象头像
+                const emojiIndex = selectedTags.reduce((acc, tag, i) => {
+                    return acc + tag.value.charCodeAt(0) * (i + 1);
+                }, 0) % avatarEmojis.length;
+                
+                avatarPreview.innerHTML = `<div class="avatar-abstract">${avatarEmojis[emojiIndex]}</div>`;
+                avatarLabel.textContent = `阅读者 · ${selectedTags.map(t => t.value).join(' · ')}`;
+            } else {
+                btnContinue.disabled = true;
+                btnContinue.textContent = `继续 [${selectedTags.length}/3]`;
+            }
+        }
+
+        // ========== 迷雾倒计时 ==========
+        let timerInterval;
+        let timeRemaining = 15 * 60; // 15分钟
+
+        function startTimer() {
+            clearInterval(timerInterval);
+            timeRemaining = 15 * 60;
+            updateTimerDisplay();
+
+            timerInterval = setInterval(() => {
+                timeRemaining--;
+                updateTimerDisplay();
+
+                if (timeRemaining <= 0) {
+                    clearInterval(timerInterval);
+                    router.navigate('game-detective');
+                }
+            }, 1000);
+        }
+
+        function updateTimerDisplay() {
+            const display = document.getElementById('timerDisplay');
+            const minutes = Math.floor(timeRemaining / 60);
+            const seconds = timeRemaining % 60;
+            display.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+
+            if (timeRemaining < 60) {
+                display.classList.add('warning');
+            } else {
+                display.classList.remove('warning');
+            }
+        }
+
+        function generateBookshelf() {
+            const wall = document.getElementById('bookshelfWall');
+            const books = [
+                '三体', '百年孤独', '1984', '挪威的森林',
+                '活着', '小王子', '追风筝的人', '白夜行',
+                '围城', '红楼梦', '局外人', '悉达多'
+            ];
+
+            wall.innerHTML = books.map((book, i) => `
+                <div class="book-item" style="animation: clue-reveal 0.5s ease ${i * 0.1}s forwards; opacity: 0;">
+                    <div class="book-spine" style="background: ${getBookColor(i)}"></div>
+                    <div class="book-title">${book}</div>
+                </div>
+            `).join('');
+        }
+
+        function getBookColor(index) {
+            const colors = [
+                'linear-gradient(180deg, #00F0FF 0%, #00C8D4 100%)',
+                'linear-gradient(180deg, #FF006E 0%, #D4005C 100%)',
+                'linear-gradient(180deg, #FFE66D 0%, #D4C05A 100%)',
+                'linear-gradient(180deg, #9D4EDD 0%, #7B2CBF 100%)'
+            ];
+            return colors[index % colors.length];
+        }
+
+        // ========== 侦探线索页 ==========
+        function startTypewriter() {
+            const messages = [
+                "正在分析数据...连接信号中...",
+                "检测到匹配信号！正在解码线索...",
+                "线索已解密。你的书友就在现场。"
+            ];
+            
+            const el = document.getElementById('agentMessage');
+            let msgIndex = 0;
+            let charIndex = 0;
+            
+            function typeNext() {
+                if (msgIndex >= messages.length) {
+                    el.style.borderRight = 'none';
+                    return;
+                }
+                
+                const msg = messages[msgIndex];
+                if (charIndex < msg.length) {
+                    el.textContent = msg.substring(0, charIndex + 1);
+                    charIndex++;
+                    setTimeout(typeNext, 50);
+                } else {
+                    msgIndex++;
+                    charIndex = 0;
+                    setTimeout(typeNext, 800);
+                }
+            }
+            
+            el.textContent = '';
+            el.style.borderRight = '2px solid var(--accent-cyan)';
+            typeNext();
+        }
+
+        function generateSeatMap() {
+            const grid = document.getElementById('seatGrid');
+            const targetSeat = Math.floor(Math.random() * 20) + 1;
+            
+            grid.innerHTML = Array.from({length: 20}, (_, i) => {
+                const seatNum = (i + 1).toString().padStart(2, '0');
+                const isTarget = (i + 1) === targetSeat;
+                const isOccupied = Math.random() > 0.3;
+                
+                return `
+                    <div class="seat ${isOccupied ? 'occupied' : ''} ${isTarget ? 'target' : ''}" data-seat="${seatNum}">
+                        ${seatNum}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ========== 指认页 ==========
+        let selectedSuspect = null;
+
+        function generateSuspects() {
+            const grid = document.getElementById('accuseGrid');
+            const hints = ['科幻迷', '哲学控', '历史党', '小说党', '诗歌爱好者', '传记读者', '悬疑粉', '散文迷'];
+            
+            grid.innerHTML = Array.from({length: 10}, (_, i) => {
+                const num = (i + 1).toString().padStart(2, '0');
+                const emoji = avatarEmojis[i % avatarEmojis.length];
+                const hint = hints[i % hints.length];
+                
+                return `
+                    <div class="suspect-card" data-id="${num}" onclick="selectSuspect('${num}')">
+                        <div class="suspect-avatar">${emoji}</div>
+                        <div class="suspect-number">#${num}</div>
+                        <div class="suspect-hint">${hint}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function selectSuspect(id) {
+            document.querySelectorAll('.suspect-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+            
+            const card = document.querySelector(`.suspect-card[data-id="${id}"]`);
+            if (card) {
+                card.classList.add('selected');
+                selectedSuspect = id;
+                document.getElementById('btnConfirmAccuse').disabled = false;
+            }
+        }
+
+        function handleAccuse() {
+            if (!selectedSuspect) return;
+            
+            // 模拟匹配结果 (随机成功/失败)
+            const isMatch = Math.random() > 0.5;
+            localStorage.setItem('matchResult', JSON.stringify({
+                success: isMatch,
+                suspectId: selectedSuspect
+            }));
+            
+            router.navigate('result');
+        }
+
+        // ========== 结果页 ==========
+        function showResult() {
+            const result = JSON.parse(localStorage.getItem('matchResult') || '{"success": false}');
+            const page = document.getElementById('page-result');
+            const icon = document.getElementById('resultIcon');
+            const title = document.getElementById('resultTitle');
+            const desc = document.getElementById('resultDesc');
+            
+            if (result.success) {
+                page.className = 'page result-page success active';
+                icon.textContent = '🎉';
+                title.textContent = '匹配成功！';
+                desc.textContent = '你们彼此选中，灵魂共鸣 confirmed！';
+                
+                document.getElementById('matchAvatar').innerHTML = '👤';
+                document.getElementById('matchName').textContent = `神秘书友 #${result.suspectId}`;
+            } else {
+                page.className = 'page result-page fail active';
+                icon.textContent = '💔';
+                title.textContent = '错付了...';
+                desc.textContent = '很遗憾，你们没有彼此选中。但缘分不止于此！';
+                
+                document.getElementById('matchAvatar').innerHTML = '❓';
+                document.getElementById('matchName').textContent = '未解之谜';
+                document.getElementById('matchTags').innerHTML = `
+                    <span class="match-tag" style="border-color: var(--accent-pink); color: var(--accent-pink);">继续寻找</span>
+                `;
+                document.getElementById('matchQuote').textContent = '也许下一次，你们会在书海中相遇。';
+            }
+        }
+
+        // ========== 海报生成 ==========
+        function generatePoster() {
+            const canvas = document.getElementById('posterCanvas');
+            const ctx = canvas.getContext('2d');
+            
+            // 背景
+            ctx.fillStyle = '#0A0A0F';
+            ctx.fillRect(0, 0, 320, 480);
+            
+            // 边框
+            ctx.strokeStyle = '#FF006E';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(10, 10, 300, 460);
+            
+            // 标题
+            ctx.fillStyle = '#FF006E';
+            ctx.font = 'bold 24px "Noto Sans SC", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('寻友启事', 160, 60);
+            
+            // 分隔线
+            ctx.strokeStyle = '#00F0FF';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(40, 80);
+            ctx.lineTo(280, 80);
+            ctx.stroke();
+            
+            // 内容
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = '14px "Noto Sans SC", sans-serif';
+            ctx.fillText('我在寻找一位书友', 160, 120);
+            ctx.fillText('我们在阅读侦探活动中相遇', 160, 145);
+            ctx.fillText('却遗憾未能成功匹配', 160, 170);
+            
+            // 标签
+            ctx.fillStyle = '#00F0FF';
+            ctx.font = '12px monospace';
+            ctx.fillText('我的标签:', 160, 210);
+            
+            selectedTags.forEach((tag, i) => {
+                ctx.strokeStyle = '#00F0FF';
+                ctx.strokeRect(80, 225 + i * 30, 160, 25);
+                ctx.fillText(tag.value, 160, 242 + i * 30);
+            });
+            
+            // 底部文字
+            ctx.fillStyle = '#FFE66D';
+            ctx.font = '16px "Noto Sans SC", sans-serif';
+            ctx.fillText('如果你认出我', 160, 380);
+            ctx.fillText('请联系活动组织者', 160, 405);
+            
+            // 二维码区域占位
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.strokeRect(120, 310, 80, 80);
+            ctx.fillStyle = '#8B8B9E';
+            ctx.font = '10px monospace';
+            ctx.fillText('QR CODE', 160, 355);
+        }
+
+        function downloadPoster() {
+            const canvas = document.getElementById('posterCanvas');
+            const link = document.createElement('a');
+            link.download = '寻友启事.png';
+            link.href = canvas.toDataURL();
+            link.click();
+        }
+
+        // ========== 初始化 ==========
+        window.addEventListener('DOMContentLoaded', () => {
+            // 检查URL hash
+            const hash = window.location.hash.slice(1);
+            if (hash && document.getElementById(`page-${hash}`)) {
+                router.navigate(hash);
+            }
+        });
+
+        // 防止页面滚动反弹
+        document.addEventListener('touchmove', function(e) {
+            if (e.target.closest('.page')) {
+                e.stopPropagation();
+            }
+        }, { passive: false });
+    </script>
+</body>
+</html>
